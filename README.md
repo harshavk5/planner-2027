@@ -104,3 +104,7 @@ To use a different web address, change `name` in `wrangler.jsonc` before your fi
 | `src/login.html` | Sign-in page |
 | `wrangler.jsonc` | Cloudflare settings |
 | `planner-2027.html` | An earlier, separate planner that works on its own |
+
+## License
+
+[MIT](LICENSE). You can use, change and share this, as long as you keep the copyright notice.
