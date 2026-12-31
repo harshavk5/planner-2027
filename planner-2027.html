@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2027 · The Planning Studio</title>
+<style>
+:root{--bg:#f5f3ee;--paper:#fffefa;--ink:#24342f;--muted:#66756d;--line:#dcded4;--green:#285b48;--soft:#e4eee5;--gold:#a16b30;--red:#a04439}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:9px 15px;background:var(--paper);color:var(--ink)}button:hover{border-color:var(--green)}button.primary{background:var(--green);color:white;border-color:var(--green)}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #80b59c;outline-offset:2px}header{background:#203e33;color:#fff;padding:30px max(24px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px}header h1{font:500 35px/1.15 Georgia,serif;margin:4px 0}header small,.eyebrow{letter-spacing:.15em;text-transform:uppercase;font-size:11px;font-weight:700}header small{color:#b8d8c5}header button{background:#315344;color:#fff;border-color:#668273}nav{display:flex;gap:5px;overflow:auto;padding:10px max(16px,calc((100vw - 1180px)/2));background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}nav button{white-space:nowrap;border:0;background:transparent;padding:9px 12px}nav button.active{background:var(--soft);color:var(--green);font-weight:700}main{max-width:1180px;margin:auto;padding:26px 20px 70px}.eyebrow{color:var(--green)}h2{font:500 34px/1.2 Georgia,serif;margin:5px 0 8px}h3{font:500 23px/1.2 Georgia,serif;margin:0 0 12px}p{margin:5px 0 14px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;min-width:0}.stat{font:500 32px Georgia,serif;color:var(--green)}label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:8px 0 4px}input:not([type=checkbox]),textarea,select{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#fff;color:var(--ink)}textarea{resize:vertical;min-height:75px}input[type=checkbox]{accent-color:var(--green);width:17px;height:17px;vertical-align:middle}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{min-width:0}.row input:not([type=checkbox]){flex:1}.row select{width:auto}.spread{justify-content:space-between}.tag{display:inline-block;border-radius:20px;background:var(--soft);color:var(--green);font-size:12px;padding:3px 9px;font-weight:600}.bar{height:8px;background:#e5e7dd;border-radius:8px;overflow:hidden;margin:10px 0}.bar i{display:block;background:var(--green);height:100%}.months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.month{border:1px solid var(--line);border-radius:10px;padding:12px;background:#faf9f4;text-align:left}.month strong{display:block}.item{padding:9px 0;border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}th{color:var(--muted);font-size:12px}td input[type=checkbox]{margin:0}.danger{color:var(--red)}.small{font-size:12px;padding:5px 9px}.notice{padding:12px;background:var(--soft);border-radius:10px;color:var(--green);margin:10px 0}.empty{padding:14px;border:1px dashed var(--line);border-radius:10px;color:var(--muted)}.daygrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{padding:10px 4px;font-size:12px;text-align:center}.day.active{background:var(--green);color:white}.progresslabel{font-size:12px;color:var(--muted)}footer{font-size:12px;color:var(--muted);margin-top:20px}details summary{cursor:pointer;font-weight:600} @media(max-width:700px){.grid,.three{grid-template-columns:1fr}.months{grid-template-columns:repeat(3,1fr)}header{padding:20px;align-items:flex-start;flex-direction:column}main{padding:18px 12px}.card{padding:15px}h2{font-size:29px}.daygrid{gap:3px}}
+</style></head><body>
+<header><div><small>Personal workspace · 2027</small><h1>The Planning Studio</h1></div><div class="row"><button id="export">Export backup</button><button id="import">Import</button><input type="file" id="file" accept=".json,application/json" hidden style="display:none"></div></header>
+<nav id="nav"></nav><main id="main"></main>
+<script>
+const names=['Overview','Goals','Roadmap','Week','Day','Inbox','Habits','Reviews','Setup'];
+const months=Array.from({length:12},(_,i)=>new Date(2027,i,1).toLocaleString('en',{month:'long'}));
+const key='planning-studio-2027-v1';
+const blank=()=>({profile:{name:'',vision:'',commitments:'',rhythm:'',past:'',budget:'',energy:'Morning'},goals:[],road:[],weeks:{},days:{},habits:[],inbox:[],reviews:{},monthly:{}});
+let s=blank(),storageOK=true;
+try{const saved=localStorage.getItem(key);if(saved)s={...s,...JSON.parse(saved)}}catch(e){storageOK=false}
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function save(){try{localStorage.setItem(key,JSON.stringify(s));storageOK=true}catch(e){storageOK=false}}
+const dateStr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=d=>new Date(d+'T12:00:00');
+function add(d,n){let a=parse(d);a.setDate(a.getDate()+n);return dateStr(a)}
+function monday(d){return add(d,-((parse(d).getDay()+6)%7))}
+let today=dateStr(new Date());if(!today.startsWith('2027'))today='2027-01-01';
+let tab='Overview',day=today,week=monday(today),month=0,quarter=0,reviewWeek=week;
+const fmt=d=>parse(d).toLocaleDateString('en',{month:'short',day:'numeric'});
+function getWeek(){return s.weeks[week]??=( {priorities:['','',''],blocks:'',errands:'',waiting:'',notes:'',tasks:[]} )}
+function getDay(){return s.days[day]??=({focus:'',schedule:'',notes:'',done:''})}
+function field(label,value,fn,area=false,placeholder=''){let id=uid();bindings[id]=fn;return '<label for="'+id+'">'+esc(label)+'</label>'+(area?'<textarea id="'+id+'" data-bind="'+id+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea>':'<input id="'+id+'" data-bind="'+id+'" value="'+esc(value)+'" placeholder="'+esc(placeholder)+'">')}
+let bindings={};
+function bindFields(){document.querySelectorAll('[data-bind]').forEach(el=>el.addEventListener('input',()=>{bindings[el.dataset.bind](el.value);save()}))}
+function action(label,fn,cls=''){let id=uid();actions[id]=fn;return '<button class="'+cls+'" data-action="'+id+'">'+esc(label)+'</button>'}
+let actions={};
+function go(t){tab=t;render()}
+function head(k,t,desc){return '<div class="eyebrow">'+k+'</div><h2>'+t+'</h2><p class="muted">'+desc+'</p>'}
+function card(h,b){return '<section class="card"><h3>'+h+'</h3>'+b+'</section>'}
+function empty(t){return '<div class="empty">'+t+'</div>'}
+function topGoals(){return s.goals.filter(g=>g.selected).slice(0,3)}
+function score(g){return Math.round((Number(g.value)*3+Number(g.regret)*2+(6-Number(g.effort))*2+(6-Number(g.cost))+(6-Number(g.depend))*1)/9*10)/10}
+function overview(){let gs=topGoals(), done=s.habits.reduce((n,h)=>n+Object.values(h.log||{}).filter(Boolean).length,0);
+return head('Annual overview','Your year at a glance','A home for your priorities, commitments and reflection.')+
+'<div class="grid three">'+card('Selected goals','<div class="stat">'+gs.length+' / 3</div><div class="bar"><i style="width:'+gs.length/3*100+'%"></i></div>')+card('Habits tracked','<div class="stat">'+s.habits.length+'</div><span class="muted">'+done+' completed check-ins</span>')+card('Inbox','<div class="stat">'+s.inbox.filter(x=>!x.archived).length+'</div><span class="muted">Items to process</span>')+'</div>'+
+card('Year intention',s.profile.vision?'<p>'+esc(s.profile.vision)+'</p>'+action('Edit setup',()=>go('Setup')):empty('Set your intention and add your commitments in Setup.')+action('Open setup',()=>go('Setup'),'primary'))+
+card('The three priorities',gs.length?gs.map(g=>'<div class="item"><b>'+esc(g.name)+'</b><br><span class="muted">'+esc(g.finish||'Define a finish line in Goals.')+'</span></div>').join('')+action('Edit goals',()=>go('Goals')):empty('Choose up to three goals to guide your year.')+action('Set goals',()=>go('Goals'),'primary'))+
+card('Monthly focus','<div class="months">'+months.map((m,i)=>'<button class="month" data-month="'+i+'"><span class="eyebrow">'+String(i+1).padStart(2,'0')+'</span><strong>'+m+'</strong><span class="muted">'+esc(s.monthly[i]?.focus||'Set focus')+'</span></button>').join('')+'</div>')+
+'<div class="row">'+action('Open weekly dashboard',()=>go('Week'),'primary')+action('Start weekly review',()=>go('Reviews'))+'</div>'}
+function goals(){return head('Goal filter','Choose your goals','Rate each factor from 1 to 5. Higher value and regret help; higher effort, cost and dependence lower the score. Select up to three.')+
+card('Goal recommendations', '<p class="muted">Ranked using your ratings. Select the highest scoring three, then refine their finish lines.</p>'+action('Select top three',()=>{if(!s.goals.length){alert('Add goals first.');return}if(topGoals().length&&!confirm('Replace your current selection with the highest scoring goals?'))return;let ids=s.goals.slice().sort((a,b)=>score(b)-score(a)).slice(0,3).map(g=>g.id);s.goals.forEach(g=>g.selected=ids.includes(g.id));save();render()},'primary'))+
+card('Add a goal','<form id="goalform"><label>Goal name</label><input name="name" required placeholder="e.g. Complete a certification"><div class="grid"><div><label>Time needed</label><input name="time" placeholder="e.g. 3 hours/week"></div><div><label>Budget needed</label><input name="money" placeholder="e.g. $300"></div></div><button class="primary" type="submit" style="margin-top:12px">Add goal</button></form>')+
+s.goals.slice().sort((a,b)=>score(b)-score(a)).map(g=>card(esc(g.name)+' <span class="tag">'+score(g)+' / 5</span>',
+'<div class="row spread"><span class="muted">'+esc(g.time||'Time unset')+' · '+esc(g.money||'Budget unset')+'</span>'+action(g.selected?'Selected ✓':'Select goal',()=>{if(!g.selected&&topGoals().length>=3){alert('Choose at most three. Deselect a goal first.');return}g.selected=!g.selected;save();render()},g.selected?'primary':'')+'</div>'+
+'<div class="grid">'+[['value','Value to you'],['regret','Regret if skipped'],['effort','Time and effort'],['cost','Financial cost'],['depend','Dependence on others']].map(([k,l])=>{let id=uid();actions[id]=()=>{};return '<div><label>'+l+'</label><select data-rate="'+g.id+':'+k+'">'+[1,2,3,4,5].map(n=>'<option '+(g[k]==n?'selected':'')+'>'+n+'</option>').join('')+'</select></div>'}).join('')+'</div>'+
+field('Target date',g.deadline||'',v=>g.deadline=v,false,'YYYY-MM-DD')+field('Finish line',g.finish,v=>g.finish=v,false,'A measurable outcome')+field('First step',g.step,v=>g.step=v)+
+'<div class="row">'+action('Remove goal',()=>{if(confirm('Remove this goal?')){s.goals=s.goals.filter(x=>x.id!==g.id);save();render()}},'small danger')+'</div>')).join('')+
+card('Later list',s.goals.filter(g=>!g.selected).length?s.goals.filter(g=>!g.selected).map(g=>'<div class="item">'+esc(g.name)+'</div>').join(''):empty('Unselected goals appear here.'))}
+function roadmap(){let gs=topGoals();let q=quarter;let r=s.road[q]??= {result:'',months:['','',''],weekly:'',warning:'',catchup:''};
+return head('Quarter roadmap','From goals to milestones','Plan one main result each quarter. Reserve the final week for catch-up.')+
+'<div class="row" style="margin-bottom:15px">'+[0,1,2,3].map(i=>action('Q'+(i+1),()=>{quarter=i;render()},q===i?'primary':'')).join('')+'</div>'+
+card('Roadmap assistant','<p class="muted">Draft quarterly milestones from your selected goals. Review the draft against your deadlines and commitments.</p>'+action('Draft this quarter',()=>draftRoad(q),'primary'))+
+card('Selected goals',gs.length?gs.map(g=>'<div class="item"><b>'+esc(g.name)+'</b> · '+esc(g.finish||'Finish line pending')+'</div>').join(''):empty('Select goals first in Goals.')+action('Open goals',()=>go('Goals')))+
+card('Q'+(q+1)+' · '+months[q*3]+'–'+months[q*3+2],
+field('Main result',r.result,v=>r.result=v)+
+r.months.map((v,i)=>field(months[q*3+i]+' milestone',v,x=>r.months[i]=x)).join('')+
+field('Weekly actions',r.weekly,v=>r.weekly=v,true)+field('Warning sign',r.warning,v=>r.warning=v)+field('Final week catch-up plan',r.catchup,v=>r.catchup=v,true))+
+card('Planning constraints','<p class="muted">'+esc(s.profile.commitments||'Add fixed commitments, holidays and busy periods in Setup.')+'</p>'+action('Edit setup',()=>go('Setup')))}
+function draftRoad(q){
+let gs=topGoals();if(!gs.length){alert('Select at least one goal first.');return}
+let old=s.road[q];if(old&&Object.values(old).some(v=>Array.isArray(v)?v.some(Boolean):Boolean(v))&&!confirm('Replace this quarter’s roadmap with a new draft?'))return;
+let phases=['Define scope and establish a baseline','Build and practice','Complete the main work','Finish and review'];
+let list=gs.map(g=>g.name+(g.finish?' — '+g.finish:'')+(g.deadline?' (target '+g.deadline+')':''));
+s.road[q]={result:phases[q]+' for '+gs[0].name,months:[phases[q]+': '+list.join(' / '),'Review progress and complete the next step for '+gs[(q+1)%gs.length].name,'Verify results and prepare the next quarter'],weekly:gs.map(g=>g.name+': '+(g.step||'Define the next concrete action')).join('\n'),warning:'If a weekly action is missed twice, reduce scope or reschedule.',catchup:'Reserve the last week for unfinished work and review.'};save();render()
+}
+function weekNav(){return '<div class="row" style="margin-bottom:15px">'+action('← Previous',()=>{week=add(week,-7);render()})+'<b>'+fmt(week)+' – '+fmt(add(week,6))+'</b>'+action('Next →',()=>{week=add(week,7);render()})+'<input type="date" id="weekdate" aria-label="Jump to week" style="width:155px!important;flex:none!important" value="'+week+'"></div>'}
+function weekPage(){let w=getWeek();return head('Weekly dashboard','The week ahead','Set three priorities and make room for focused work.')+weekNav()+
+card('Weekly planning assistant','<p class="muted">Use your selected goals and quarter plan as a starting point. Adjust the draft to fit your calendar.</p>'+action('Draft priorities',()=>draftWeek(),'primary'))+
+card('Top three priorities',w.priorities.map((v,i)=>field('Priority '+(i+1),v,x=>w.priorities[i]=x)).join(''))+
+'<div class="grid">'+card('Deep work & calendar','<p class="muted">Energy profile: '+esc(s.profile.rhythm||'Add your work rhythm in Setup.')+'</p>'+field('Time blocks and fixed events',w.blocks,v=>w.blocks=v,true,'Mon 9–10 · Focus session'))+card('Tasks',taskList(w)+ '<form id="taskform" class="row"><input name="task" required placeholder="New task"><button class="primary">Add</button></form>')+
+card('Errands',field('Short list',w.errands,v=>w.errands=v,true))+card('Waiting on others',field('Person and follow-up',w.waiting,v=>w.waiting=v,true))+ '</div>'+
+card('Weekly time blocks',blockEditor(w))+ 
+card('Notes',field('Weekly notes',w.notes,v=>w.notes=v,true))+
+'<div class="row">'+action('Review this week',()=>{reviewWeek=week;go('Reviews')})+action('Start next Monday',()=>{week=add(week,7);day=week;render()},'primary')+'</div><p class="muted">Each Monday has its own saved page. Previous weeks remain available.</p>'}
+function minutes(t){let [h,m]=t.split(':').map(Number);return h*60+m}
+function blockEditor(w){
+let b=w.events??=[];let conflicts=new Set();
+b.forEach((x,i)=>b.forEach((y,j)=>{if(i!==j&&x.day===y.day&&minutes(x.start)<minutes(y.end)&&minutes(y.start)<minutes(x.end))conflicts.add(x.id)}));
+return '<p class="muted">Enter fixed commitments and focus sessions. Overlapping blocks are flagged.</p>'+
+(b.length?b.slice().sort((a,b)=>a.day-b.day||a.start.localeCompare(b.start)).map(x=>'<div class="item row spread"><span><b>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][x.day]+' · '+esc(x.start)+'–'+esc(x.end)+'</b><br>'+esc(x.title)+' <span class="tag">'+esc(x.type)+'</span> '+(conflicts.has(x.id)?'<span class="danger">Overlap</span>':'')+'</span>'+action('Remove',()=>{w.events=b.filter(y=>y.id!==x.id);save();render()},'small')+'</div>').join(''):empty('No time blocks yet.'))+
+'<form id="blockform"><div class="grid"><div><label>Day</label><select name="day">'+['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((d,i)=>'<option value="'+i+'">'+d+'</option>').join('')+'</select></div><div><label>Type</label><select name="type"><option>Deep work</option><option>Commitment</option><option>Personal</option></select></div><div><label>Start</label><input name="start" type="time" required value="09:00"></div><div><label>End</label><input name="end" type="time" required value="10:00"></div></div><label>Activity</label><input name="title" required><button class="primary" style="margin-top:10px">Add block</button></form>'+
+action('Suggest focus blocks',()=>suggestBlocks(w));
+}
+function suggestBlocks(w){
+let b=w.events??=[];let start=s.profile.energy==='Afternoon'?'14:00':s.profile.energy==='Evening'?'18:00':'09:00';
+let end=s.profile.energy==='Afternoon'?'15:00':s.profile.energy==='Evening'?'19:00':'10:00';
+let added=0;for(let d=0;d<5&&added<3;d++){
+if(!b.some(x=>+x.day===d&&minutes(start)<minutes(x.end)&&minutes(x.start)<minutes(end))){
+b.push({id:uid(),day:d,start,end,type:'Deep work',title:w.priorities[added]||'Focus session'});added++}}
+save();render();if(!added)alert('No suggested slots are free. Add a block at a time that works for you.');
+}
+function draftWeek(){
+let w=getWeek();if(w.priorities.some(Boolean)&&!confirm('Replace the three weekly priorities?'))return;
+let gs=topGoals();let anchor=week<'2027-01-01'?'2027-01-01':week;let q=Math.min(3,Math.floor(parse(anchor).getMonth()/3));let r=s.road[q];
+w.priorities=[0,1,2].map(i=>gs[i]?(gs[i].step||'Advance '+gs[i].name):'');
+if(r?.weekly&&gs.length){let lines=r.weekly.split('\n').filter(Boolean);lines.slice(0,3).forEach((line,i)=>w.priorities[i]=line)}
+save();render()
+}
+function taskList(w){return w.tasks.length?w.tasks.map(t=>'<div class="item row"><input type="checkbox" data-task="'+t.id+'" '+(t.done?'checked':'')+'><span style="flex:1;'+(t.done?'text-decoration:line-through':'')+'">'+esc(t.text)+'</span>'+action('×',()=>{w.tasks=w.tasks.filter(x=>x.id!==t.id);save();render()},'small')+'</div>').join(''):empty('No tasks yet.')}
+function dayPage(){let d=getDay(),m=monday(day);return head('Daily page','Plan the day','Choose a date to open its saved page.')+
+'<div class="row" style="margin-bottom:15px"><input id="daydate" type="date" value="'+day+'" style="max-width:200px">'+action('← Day',()=>{day=add(day,-1);render()})+action('Day →',()=>{day=add(day,1);render()})+'</div>'+
+'<div class="daygrid">'+Array.from({length:7},(_,i)=>{let x=add(m,i);return '<button class="day '+(x===day?'active':'')+'" data-day="'+x+'">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]+'<br>'+fmt(x)+'</button>'}).join('')+'</div><br>'+
+card('Daily plan',field('Most important outcome',d.focus,v=>d.focus=v)+field('Schedule and tasks',d.schedule,v=>d.schedule=v,true)+field('What got done',d.done,v=>d.done=v,true)+field('Notes',d.notes,v=>d.notes=v,true))+
+card('Habit check-in',habitDay(day))}
+function habitDay(date){return s.habits.length?s.habits.map(h=>'<div class="item"><label><input type="checkbox" data-habit="'+h.id+'" data-date="'+date+'" '+(h.log?.[date]?'checked':'')+'> '+esc(h.name)+' <span class="muted">· minimum '+esc(h.minimum||'1 minute')+'</span></label></div>').join(''):empty('Add habits in Habits.')+action('Open habits',()=>go('Habits'))}
+function inbox(){return head('Brain dump sorter','Capture and sort','Paste one note per line. Suggested categories are editable before you act.')+
+card('Capture notes','<form id="inboxform"><textarea name="dump" required placeholder="Send draft to Maya by Friday&#10;Idea for a reading list&#10;Decision on project scope"></textarea><button class="primary" style="margin-top:8px">Sort notes</button></form>')+
+card('Sorted notes',s.inbox.filter(x=>!x.archived).length?s.inbox.filter(x=>!x.archived).map(x=>'<div class="item">'+field('Note',x.text,v=>x.text=v)+
+'<div class="grid"><div><label>Category</label><select data-category="'+x.id+'">'+['Task','Idea','Decision','Reference','Noise'].map(c=>'<option '+(c===x.category?'selected':'')+'>'+c+'</option>').join('')+'</select></div><div>'+field('Project',x.project,v=>x.project=v)+ '</div><div>'+field('Owner',x.owner,v=>x.owner=v)+ '</div><div>'+field('Due date',x.due,v=>x.due=v,false,'YYYY-MM-DD')+'</div></div>'+
+'<div class="row">'+(x.category==='Task'?action('Add to this week',()=>{getWeek().tasks.push({id:uid(),text:x.text+(x.owner?' · '+x.owner:'')+(x.due?' · Due '+x.due:''),done:false});x.archived=true;save();render()},'small primary'):'')+action('Archive',()=>{x.archived=true;save();render() },'small')+action('Delete',()=>{s.inbox=s.inbox.filter(y=>y.id!==x.id);save();render()},'small danger')+'</div></div>').join(''):empty('Your sorted notes will appear here.'))+
+card('Archive',s.inbox.filter(x=>x.archived).map(x=>'<div class="item row"><span style="flex:1">'+esc(x.text)+'</span>'+action('Restore',()=>{x.archived=false;save();render()},'small')+'</div>').join('')||empty('No archived notes.'))}
+function classify(t){if(/^(https?:|www\.)|\b(reference|article|link|resource)\b/i.test(t))return 'Reference';if(/\b(decide|decision|choose|whether|approve)\b/i.test(t))return 'Decision';if(/\b(idea|maybe|brainstorm|could)\b/i.test(t))return 'Idea';if(/^(lol|hmm|test|blah)[.! ]*$/i.test(t))return 'Noise';return 'Task'}
+function habits(){let m=monday(day);return head('Habit tracker','Make habits sustainable','Track the minimum version on busy days. Resume at the next trigger after a missed day.')+
+card('Add a habit','<form id="habitform"><label>Habit</label><input name="name" required placeholder="Read"><label>Minimum version</label><input name="minimum" placeholder="Read one page"><label>Daily trigger</label><input name="trigger" placeholder="After morning coffee"><button class="primary" style="margin-top:10px">Add habit</button></form>')+
+weekNav()+
+card('Weekly check-ins',s.habits.length?'<div class="scroll"><table><thead><tr><th>Habit</th>'+Array.from({length:7},(_,i)=>'<th>'+['M','T','W','T','F','S','S'][i]+'<br>'+parse(add(week,i)).getDate()+'</th>').join('')+'<th>Done</th></tr></thead><tbody>'+s.habits.map(h=>'<tr><td><b>'+esc(h.name)+'</b><br><span class="muted">'+esc(h.minimum)+' · '+esc(h.trigger)+'</span></td>'+Array.from({length:7},(_,i)=>{let d=add(week,i);return '<td><input aria-label="'+esc(h.name+' '+d)+'" type="checkbox" data-habit="'+h.id+'" data-date="'+d+'" '+(h.log?.[d]?'checked':'')+'></td>'}).join('')+'<td>'+Array.from({length:7},(_,i)=>h.log?.[add(week,i)]?1:0).reduce((a,b)=>a+b,0)+'/7</td></tr>').join('')+'</tbody></table></div>':empty('Add your first habit above.'))+
+card('Habit settings',s.habits.map(h=>'<div class="item">'+field('Habit name',h.name,v=>h.name=v)+field('Minimum version',h.minimum,v=>h.minimum=v)+field('Trigger',h.trigger,v=>h.trigger=v)+action('Remove habit',()=>{if(confirm('Remove this habit and its check-ins?')){s.habits=s.habits.filter(x=>x.id!==h.id);save();render()}},'small danger')+'</div>').join('')||empty('No habits yet.'))}
+const reviewQs=['What did you finish?','What slipped, and why?','How did you spend your hours?','What is coming next week?','What lesson will you keep?','Updated task list','Three priorities and time blocks','One thing to cancel or defer'];
+function reviews(){let r=s.reviews[reviewWeek]??={answers:Array(8).fill(''),index:0};let mr=s.monthly[month]??={focus:'',wins:'',slips:'',habits:'',next:''};
+return head('Review studio','Reflect and reset','Use the guided weekly review or complete a monthly check.')+
+card('Sunday reset','<div class="row">'+action('← Week',()=>{reviewWeek=add(reviewWeek,-7);render()})+'<b>'+fmt(reviewWeek)+' – '+fmt(add(reviewWeek,6))+'</b>'+action('Next week →',()=>{reviewWeek=add(reviewWeek,7);render()})+'</div>'+
+'<div class="bar"><i style="width:'+r.answers.filter(x=>x.trim()).length/8*100+'%"></i></div><div class="progresslabel">Question '+(r.index+1)+' of 8</div>'+
+field(reviewQs[r.index],r.answers[r.index],v=>r.answers[r.index]=v,true)+
+'<div class="row">'+action('Back',()=>{r.index=Math.max(0,r.index-1);save();render()})+action(r.index===7?'View summary':'Next question',()=>{r.index=Math.min(7,r.index+1);save();render()},'primary')+'</div>'+
+'<details style="margin-top:14px"><summary>Review summary</summary>'+reviewQs.map((q,i)=>'<div class="item"><b>'+q+'</b><p>'+esc(r.answers[i]||'Pending')+'</p></div>').join('')+'</details><div class="row" style="margin-top:10px">'+action('Copy priorities to next week',()=>{let target=add(reviewWeek,7);let w=s.weeks[target]??={priorities:['','',''],blocks:'',errands:'',waiting:'',notes:'',tasks:[]};if(w.priorities.some(Boolean)&&!confirm('Replace next week’s priorities?'))return;w.priorities=[0,1,2].map(i=>(r.answers[6].split('\n').filter(Boolean)[i]||''));save();week=target;go('Week')},'primary')+'</div>')+
+card('Monthly review','<label>Month</label><select id="monthselect">'+months.map((m,i)=>'<option value="'+i+'" '+(i===month?'selected':'')+'>'+m+'</option>').join('')+'</select>'+
+field('Monthly focus',mr.focus,v=>mr.focus=v)+field('Wins and progress',mr.wins,v=>mr.wins=v,true)+field('What slipped',mr.slips,v=>mr.slips=v,true)+field('Habits to keep, change or remove',mr.habits,v=>mr.habits=v,true)+field('Next month’s adjustment',mr.next,v=>mr.next=v,true))}
+function setup(){let p=s.profile;return head('Personal setup','Make it yours','Add the context that should shape your plans. All fields are optional.')+
+card('Your planning context',field('Name',p.name,v=>p.name=v)+field('2027 intention',p.vision,v=>p.vision=v,true)+field('Fixed commitments, holidays and busy months',p.commitments,v=>p.commitments=v,true)+field('Work rhythm and energy by time of day',p.rhythm,v=>p.rhythm=v,true)+field('Habits you dropped and what got in the way',p.past,v=>p.past=v,true)+field('Available time and budget',p.budget,v=>p.budget=v,true)+'<label>Preferred focus period</label><select id="energy">'+['Morning','Afternoon','Evening'].map(e=>'<option '+((p.energy||'Morning')===e?'selected':'')+'>'+e+'</option>').join('')+'</select>')+
+card('How your data is saved','<p>Changes are saved in this browser on this device when browser storage is available. Export a backup to move your planner or protect against browser data deletion.</p>')+
+action('Return to overview',()=>go('Overview'),'primary')}
+function render(){bindings={};actions={};document.getElementById('nav').innerHTML=names.map(t=>'<button class="'+(tab===t?'active':'')+'" data-tab="'+t+'">'+t+'</button>').join('');
+let pages={'Overview':overview,'Goals':goals,'Roadmap':roadmap,'Week':weekPage,'Day':dayPage,'Inbox':inbox,'Habits':habits,'Reviews':reviews,'Setup':setup};
+document.getElementById('main').innerHTML=pages[tab]()+ '<footer>2027 Planning Studio · '+(storageOK?'Local storage enabled':'Storage unavailable — export a backup to retain changes')+'</footer>';
+bindFields();document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>actions[b.dataset.action]());
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+document.querySelectorAll('[data-month]').forEach(b=>b.onclick=()=>{month=+b.dataset.month;go('Reviews')});
+document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{day=b.dataset.day;render()});
+document.querySelectorAll('[data-rate]').forEach(e=>e.onchange=()=>{let [id,k]=e.dataset.rate.split(':');s.goals.find(g=>g.id===id)[k]=+e.value;save();render()});
+document.querySelectorAll('[data-category]').forEach(e=>e.onchange=()=>{s.inbox.find(x=>x.id===e.dataset.category).category=e.value;save()});
+document.querySelectorAll('[data-task]').forEach(e=>e.onchange=()=>{getWeek().tasks.find(t=>t.id===e.dataset.task).done=e.checked;save();render()});
+document.querySelectorAll('[data-habit]').forEach(e=>e.onchange=()=>{let h=s.habits.find(x=>x.id===e.dataset.habit);(h.log??={})[e.dataset.date]=e.checked;save();render()});
+let wd=document.getElementById('weekdate');if(wd)wd.onchange=()=>{if(wd.value){week=monday(wd.value);render()}};
+let en=document.getElementById('energy');if(en)en.onchange=()=>{s.profile.energy=en.value;save()};
+let dd=document.getElementById('daydate');if(dd)dd.onchange=()=>{if(dd.value){day=dd.value;render()}};
+let ms=document.getElementById('monthselect');if(ms)ms.onchange=()=>{month=+ms.value;render()};
+form('blockform',f=>{if(minutes(f.get('end'))<=minutes(f.get('start'))){alert('End time must be after start time.');return false}let w=getWeek();(w.events??=[]).push({id:uid(),day:+f.get('day'),start:f.get('start'),end:f.get('end'),type:f.get('type'),title:f.get('title')})});
+form('goalform',f=>s.goals.push({id:uid(),name:f.get('name'),time:f.get('time'),money:f.get('money'),value:3,regret:3,effort:3,cost:3,depend:3,finish:'',step:'',selected:false,deadline:''}));
+form('habitform',f=>s.habits.push({id:uid(),name:f.get('name'),minimum:f.get('minimum'),trigger:f.get('trigger'),log:{}}));
+form('taskform',f=>getWeek().tasks.push({id:uid(),text:f.get('task'),done:false}));
+form('inboxform',f=>String(f.get('dump')).split('\n').map(x=>x.trim()).filter(Boolean).forEach(t=>s.inbox.push({id:uid(),text:t,category:classify(t),owner:'',due:'',project:'',archived:false})));
+}
+function form(id,fn){let el=document.getElementById(id);if(el)el.onsubmit=e=>{e.preventDefault();if(fn(new FormData(el))===false)return;save();render()}}
+document.getElementById('export').onclick=()=>{let a=document.createElement('a');let url=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.href=url;a.download='planner-2027-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+document.getElementById('import').onclick=()=>document.getElementById('file').click();
+document.getElementById('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let v=JSON.parse(await f.text());if(!v.profile||!Array.isArray(v.goals)||!Array.isArray(v.habits)||!Array.isArray(v.inbox)||!Array.isArray(v.road)||!v.weeks||!v.days||!v.reviews||!v.monthly)throw Error();if(confirm('Replace current planner data with this backup?')){s={...blank(),...v};save();go('Overview')}}catch(err){alert('This file is not a valid planner backup.')}finally{e.target.value=''}};
+render();
+</script></body></html>
