@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "rebrand-planner",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // "on": the main link opens a review copy with no passcode. "off": the main link asks for the passcode.
+  "vars": { "REVIEW": "on" },
+  // The page is bundled into the Worker so it is only ever sent after sign-in.
+  "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.txt"], "fallthrough": false }],
+  "durable_objects": { "bindings": [{ "name": "PLANNER", "class_name": "Planner" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Planner"] }]
+}

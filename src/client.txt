@@ -1,0 +1,35 @@
+/* Gives the planner page the storage it expects (window.claude), backed by this site's own API. */
+(()=>{
+const docs=new Map(),rev=new Map();let cb=null,fail=null,ws=null,live=false,tries=0,seen=0,timer;
+const emit=()=>cb&&live&&cb({metadata:{fromCache:false},docs:[...docs].map(([id,v])=>({id,data:()=>v}))});
+const take=m=>{if((rev.get(m.id)||0)>=m.rev)return false;rev.set(m.id,m.rev);docs.set(m.id,m.data);return true};
+const err=(code,msg)=>Object.assign(new Error(msg||code),{code});
+function connect(){clearTimeout(timer);if(ws&&ws.readyState<2)return;
+ const s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/live');seen=Date.now();
+ s.onmessage=e=>{seen=Date.now();if(e.data==='pong')return;const m=JSON.parse(e.data);tries=0;
+  if(m.all){const ids=new Set(m.all.map(d=>d.id));for(const k of [...docs.keys()])if(!ids.has(k)){docs.delete(k);rev.delete(k)}m.all.forEach(take);live=true;emit()}
+  else if(take(m))emit()};
+ s.onclose=()=>{if(ws!==s)return;ws=null;timer=setTimeout(async()=>{
+  try{const r=await fetch('/api/me');if(r.status===401){fail&&fail(err('revoked'));return}}catch(e){}
+  connect()},Math.min(30000,1000*2**tries++)+Math.random()*500)}}
+setInterval(()=>{if(!ws||ws.readyState!==1)return;if(Date.now()-seen>70000){const s=ws;ws=null;s.close();connect();return}ws.send('ping')},25000);
+const wake=()=>{if(document.hidden||!cb)return;if(!ws||ws.readyState>1){tries=0;connect()}};
+addEventListener('online',wake);document.addEventListener('visibilitychange',wake);
+async function save(id,patch){const body=JSON.stringify({id,patch});
+ const r=await fetch('/api/doc',{method:'POST',headers:{'content-type':'application/json'},body,keepalive:body.length<60000});
+ if(r.status===401)throw err('revoked');if(r.status===400||r.status===413)throw err('invalid_argument');if(!r.ok)throw err('unavailable');
+ if(take(await r.json()))emit()}
+const db={collection:()=>({doc:id=>({get:async()=>({exists:true}),update:p=>save(id,p),set:p=>save(id,p)}),
+ limit(){return this},onSnapshot(f,e){cb=f;fail=e;connect()}})};
+const OK=['image/png','image/jpeg','image/gif','image/webp','image/avif'],MAX=10e6;
+async function shrink(f){const b=await createImageBitmap(f),k=Math.min(1,1800/Math.max(b.width,b.height)),c=document.createElement('canvas');
+ c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
+const assets={async upload(f){let b=f;
+ if(!OK.includes(f.type)||(f.size>MAX&&f.type!=='image/gif')){try{b=await shrink(f)}catch(e){throw new Error('That picture type can’t be opened. Try a JPG, PNG or GIF.')}}
+ if(b.size>MAX)throw new Error('That GIF is over 10 MB. Pick a smaller one.');
+ const r=await fetch('/api/picture',{method:'POST',headers:{'content-type':b.type},body:b});
+ if(r.status===401)throw new Error('You’ve been signed out. Reopen the planner and enter your passcode.');
+ if(!r.ok)throw new Error('That picture could not be uploaded.');return r.json()}};
+const downloads={async save({filename,data}){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data]));a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
+window.claude={use:async n=>({db,assets,downloads,user:{id:async()=>'me'}})[n]||null};
+})();
